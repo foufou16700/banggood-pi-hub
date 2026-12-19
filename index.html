@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Banggood Pi Hub</title>
+  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px; text-align: center; }
+    .card { max-width: 480px; margin: 30px auto; background: #1e293b; border-radius: 16px; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 99px; font-size: 13px; margin-bottom: 12px; }
+    .testnet { background: #d97706; color: #fff; }
+    .mainnet { background: #7c3aed; color: #fff; }
+    button { width: 100%; padding: 12px; margin-top: 12px; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; }
+    #loginBtn { background: #6366f1; color: white; }
+    #payBtn { background: #10b981; color: white; display: none; }
+    #status { margin-top: 16px; font-size: 14px; color: #cbd5e1; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div id="envBadge" class="badge testnet">جاري التحميل...</div>
+    <h1 id="appTitle">Banggood Pi Hub</h1>
+    <p>مصادقة الرواد والدفع عبر شبكة Pi</p>
+
+    <button id="loginBtn">تسجيل الدخول عبر Pi</button>
+    <button id="payBtn">دفع تجريبي / شراء (0.1 Pi)</button>
+    <div id="status"></div>
+  </div>
+
+  <script>
+    let config = {};
+    let currentUser = null;
+
+    const statusEl = document.getElementById("status");
+    const loginBtn = document.getElementById("loginBtn");
+    const payBtn = document.getElementById("payBtn");
+
+    function setStatus(msg) {
+      statusEl.textContent = msg;
+    }
+
+    async function initApp() {
+      try {
+        const res = await fetch("./config.json");
+        config = await res.json();
+      } catch (e) {
+        setStatus("تعذر قراءة config.json");
+        return;
+      }
+
+      const isTestnet = config.mode === "testnet";
+      document.getElementById("appTitle").textContent = config.appName;
+      const badge = document.getElementById("envBadge");
+      badge.textContent = isTestnet ? "بيئة Testnet (تجريبي)" : "بيئة Mainnet (حقيقي)";
+      badge.className = "badge " + (isTestnet ? "testnet" : "mainnet");
+
+      Pi.init({ version: "2.0", sandbox: isTestnet });
+      setStatus("التطبيق جاهز. اضغط تسجيل الدخول.");
+    }
+
+    loginBtn.addEventListener("click", async () => {
+      try {
+        const scopes = ["username", "payments"];
+        const onIncompletePaymentFound = (payment) => {
+          console.log("Incomplete payment:", payment);
+        };
+        const auth = await Pi.authenticate(scopes, onIncompletePaymentFound);
+        currentUser = auth.user;
+        setStatus("مرحباً " + currentUser.username + " ✅\nيمكنك الآن تجربة الدفع.");
+        loginBtn.style.display = "none";
+        payBtn.style.display = "block";
+      } catch (err) {
+        setStatus("فشل تسجيل الدخول: " + err.message);
+      }
+    });
+
+    payBtn.addEventListener("click", () => {
+      Pi.createPayment(
+        {
+          amount: config.testPaymentAmount,
+          memo: "Order from " + config.appName,
+          metadata: { app: config.appName, mode: config.mode }
+        },
+        {
+          onReadyForServerApproval: async (paymentId) => {
+            setStatus("جاري الموافقة على الدفع...");
+            await fetch(`${config.backendUrl}/approve`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ paymentId })
+            });
+          },
+          onReadyForServerCompletion: async (paymentId, txid) => {
+            setStatus("جاري تأكيد وإكمال الدفع...");
+            await fetch(`${config.backendUrl}/complete`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ paymentId, txid })
+            });
+            setStatus("تم الدفع بنجاح! ✅\nTXID: " + txid);
+          },
+          onCancel: () => setStatus("تم إلغاء عملية الدفع."),
+          onError: (err) => setStatus("خطأ أثناء الدفع: " + err.message)
+        }
+      );
+    });
+
+    initApp();
+  </script>
+</body>
+</html>
