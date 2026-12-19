@@ -1,0 +1,7 @@
+{
+  "appName": "Banggood Pi Hub",
+  "mode": "mainnet",
+  "backendUrl": "",
+  "currency": "Pi",
+  "testPaymentAmount": 0.1
+}
