@@ -6,35 +6,97 @@
   <title>Banggood Pi Hub</title>
   <script src="https://sdk.minepi.com/pi-sdk.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px; text-align: center; }
-    .card { max-width: 480px; margin: 30px auto; background: #1e293b; border-radius: 16px; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
-    .badge { display: inline-block; padding: 4px 12px; border-radius: 99px; font-size: 13px; margin-bottom: 12px; }
-    .testnet { background: #d97706; color: #fff; }
-    .mainnet { background: #7c3aed; color: #fff; }
-    button { width: 100%; padding: 12px; margin-top: 12px; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; }
-    #loginBtn { background: #6366f1; color: white; }
-    #payBtn { background: #10b981; color: white; display: none; }
-    #status { margin-top: 16px; font-size: 14px; color: #cbd5e1; white-space: pre-wrap; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      margin: 0;
+      padding: 20px;
+      text-align: center;
+    }
+    .card {
+      max-width: 480px;
+      margin: 30px auto;
+      background: #1e293b;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: bold;
+      margin-bottom: 12px;
+      background: #7c3aed;
+      color: #fff;
+    }
+    .badge.testnet {
+      background: #d97706;
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 12px;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    #loginBtn {
+      background: #6366f1;
+      color: #fff;
+    }
+    #payBtn {
+      background: #10b981;
+      color: #fff;
+      display: none;
+    }
+    #status {
+      margin-top: 18px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #0f172a;
+      font-size: 14px;
+      line-height: 1.6;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      text-align: center;
+      word-break: break-word;
+    }
   </style>
 </head>
 <body>
   <div class="card">
-    <div id="envBadge" class="badge testnet">جاري التحميل...</div>
+    <div id="envBadge" class="badge">بيئة Mainnet (حقيقي)</div>
     <h1 id="appTitle">Banggood Pi Hub</h1>
     <p>مصادقة الرواد والدفع عبر شبكة Pi</p>
 
     <button id="loginBtn">تسجيل الدخول عبر Pi</button>
-    <button id="payBtn">دفع تجريبي / شراء (0.1 Pi)</button>
-    <div id="status"></div>
+    <button id="payBtn">دفع تجريبي (0.1 Pi)</button>
+    <div id="status">جاري تهيئة التطبيق...</div>
   </div>
 
   <script>
-    let config = {};
+    let config = {
+      appName: "Banggood Pi Hub",
+      mode: "mainnet",
+      testPaymentAmount: 0.1,
+      backendUrl: ""
+    };
     let currentUser = null;
 
     const statusEl = document.getElementById("status");
     const loginBtn = document.getElementById("loginBtn");
     const payBtn = document.getElementById("payBtn");
+    const badgeEl = document.getElementById("envBadge");
+    const titleEl = document.getElementById("appTitle");
 
     function setStatus(msg) {
       statusEl.textContent = msg;
@@ -42,24 +104,43 @@
 
     async function initApp() {
       try {
-        const res = await fetch("./config.json");
-        config = await res.json();
+        const res = await fetch("./config.json", { cache: "no-store" });
+        if (res.ok) {
+          const loaded = await res.json();
+          config = { ...config, ...loaded };
+        }
       } catch (e) {
-        setStatus("تعذر قراءة config.json");
-        return;
+        // المتابعة بالإعدادات الافتراضية لـ Mainnet في حال عدم وجود config.json
       }
 
       const isTestnet = config.mode === "testnet";
-      document.getElementById("appTitle").textContent = config.appName;
-      const badge = document.getElementById("envBadge");
-      badge.textContent = isTestnet ? "بيئة Testnet (تجريبي)" : "بيئة Mainnet (حقيقي)";
-      badge.className = "badge " + (isTestnet ? "testnet" : "mainnet");
+      titleEl.textContent = config.appName || "Banggood Pi Hub";
+      badgeEl.textContent = isTestnet ? "بيئة Testnet (تجريبي)" : "بيئة Mainnet (حقيقي)";
+      badgeEl.className = "badge" + (isTestnet ? " testnet" : "");
+      payBtn.textContent = `دفع (${config.testPaymentAmount} Pi)`;
 
-      Pi.init({ version: "2.0", sandbox: isTestnet });
-      setStatus("التطبيق جاهز. اضغط تسجيل الدخول.");
+      if (typeof Pi === "undefined") {
+        setStatus("تحذير: مكتبة Pi SDK غير محملة.\nتأكد من فتح الرابط داخل تطبيق Pi Browser.");
+        return;
+      }
+
+      try {
+        Pi.init({ version: "2.0", sandbox: isTestnet });
+        setStatus("التطبيق جاهز. اضغط تسجيل الدخول عبر Pi.");
+      } catch (err) {
+        setStatus("خطأ في تهيئة Pi SDK:\n" + (err.message || JSON.stringify(err)));
+      }
     }
 
     loginBtn.addEventListener("click", async () => {
+      if (typeof Pi === "undefined") {
+        setStatus("خطأ: افتح الرابط داخل Pi Browser لتتمكن من تسجيل الدخول.");
+        return;
+      }
+
+      loginBtn.disabled = true;
+      setStatus("جاري الاتصال بشبكة Pi...");
+
       try {
         const scopes = ["username", "payments"];
         const onIncompletePaymentFound = (payment) => {
@@ -67,41 +148,70 @@
         };
         const auth = await Pi.authenticate(scopes, onIncompletePaymentFound);
         currentUser = auth.user;
-        setStatus("مرحباً " + currentUser.username + " ✅\nيمكنك الآن تجربة الدفع.");
+        setStatus("مرحباً " + currentUser.username + " ✅\nيمكنك الآن إجراء الدفع.");
         loginBtn.style.display = "none";
         payBtn.style.display = "block";
       } catch (err) {
-        setStatus("فشل تسجيل الدخول: " + err.message);
+        loginBtn.disabled = false;
+        setStatus("فشل تسجيل الدخول:\n" + (err.message || JSON.stringify(err)));
       }
     });
 
     payBtn.addEventListener("click", () => {
+      if (!currentUser) {
+        setStatus("الرجاء تسجيل الدخول أولاً.");
+        return;
+      }
+
+      const apiBase = (config.backendUrl || "").replace(/\/$/, "");
+      payBtn.disabled = true;
+      setStatus("جاري فتح نافذة الدفع...");
+
       Pi.createPayment(
         {
-          amount: config.testPaymentAmount,
+          amount: Number(config.testPaymentAmount) || 0.1,
           memo: "Order from " + config.appName,
-          metadata: { app: config.appName, mode: config.mode }
+          metadata: { app: config.appName, mode: config.mode, user: currentUser.username }
         },
         {
           onReadyForServerApproval: async (paymentId) => {
             setStatus("جاري الموافقة على الدفع...");
-            await fetch(`${config.backendUrl}/approve`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ paymentId })
-            });
+            try {
+              const res = await fetch(`${apiBase}/approve`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ paymentId })
+              });
+              if (!res.ok) throw new Error("فشل خادم الموافقة: " + res.status);
+            } catch (err) {
+              payBtn.disabled = false;
+              setStatus("خطأ في الموافقة:\n" + err.message);
+            }
           },
           onReadyForServerCompletion: async (paymentId, txid) => {
             setStatus("جاري تأكيد وإكمال الدفع...");
-            await fetch(`${config.backendUrl}/complete`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ paymentId, txid })
-            });
-            setStatus("تم الدفع بنجاح! ✅\nTXID: " + txid);
+            try {
+              const res = await fetch(`${apiBase}/complete`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ paymentId, txid })
+              });
+              if (!res.ok) throw new Error("فشل خادم الإكمال: " + res.status);
+              payBtn.disabled = false;
+              setStatus("تم الدفع بنجاح! ✅\nTXID: " + txid);
+            } catch (err) {
+              payBtn.disabled = false;
+              setStatus("خطأ في الإكمال:\n" + err.message);
+            }
           },
-          onCancel: () => setStatus("تم إلغاء عملية الدفع."),
-          onError: (err) => setStatus("خطأ أثناء الدفع: " + err.message)
+          onCancel: () => {
+            payBtn.disabled = false;
+            setStatus("تم إلغاء عملية الدفع.");
+          },
+          onError: (err) => {
+            payBtn.disabled = false;
+            setStatus("خطأ أثناء الدفع:\n" + (err.message || JSON.stringify(err)));
+          }
         }
       );
     });
