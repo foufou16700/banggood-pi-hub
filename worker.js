@@ -1,6 +1,5 @@
 const VALIDATION_KEY =
-  "3ba6e8d4396ccf1f059cd7cccf79daf1d6aefd6f95946c847494ee5e0b990d6bf42dfac23442e4ccb8db5cfd385f69d1e9b8a0d69d877257fbccfb5db1339c00
-  ";
+  "3ba6e8d4396ccf1f059cd7cccf79daf1d6aefd6f95946c847494ee5e0b990d6bf42dfac23442e4ccb8db5cfd385f69d1e9b8a0d69d877257fbccfb5db1339c00";
 
 export default {
   async fetch(request, env) {
@@ -8,7 +7,7 @@ export default {
 
     // 1. إرجاع مفتاح التحقق مباشرة لحل مشكلة Unverified key و 404
     if (url.pathname === "/validation-key.txt") {
-      return new Response(VALIDATION_KEY, {
+      return new Response(VALIDATION_KEY.trim(), {
         status: 200,
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
