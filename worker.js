@@ -5,7 +5,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // 1. إرجاع مفتاح التحقق مباشرة لحل مشكلة Unverified key و 404
+    // 1. إرجاع مفتاح التحقق مباشرة
     if (url.pathname === "/validation-key.txt") {
       return new Response(VALIDATION_KEY.trim(), {
         status: 200,
@@ -16,14 +16,12 @@ export default {
       });
     }
 
-    // إعدادات CORS للسماح بالطلبات من الواجهة
     const corsHeaders = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
     };
 
-    // الرد على طلبات OPTIONS (Preflight)
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: corsHeaders });
     }
@@ -92,7 +90,7 @@ export default {
       }
     }
 
-    // 4. خدمة جميع الملفات الثابتة (index.html و config.json وغيرها)
+    // 4. خدمة الملفات الثابتة (index.html و config.json)
     if (env && env.ASSETS) {
       return env.ASSETS.fetch(request);
     }
